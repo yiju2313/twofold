@@ -14,8 +14,9 @@ import * as calendar from './views/calendar.js';
 import * as insights from './views/insights.js';
 import * as diary from './views/diary.js';
 import * as settings from './views/settings.js';
+import * as widget from './views/widget.js';
 
-const ROUTES = { today, goals, habits, calendar, insights, diary, settings };
+const ROUTES = { today, goals, habits, calendar, insights, diary, settings, widget };
 const NAV = [
   ['today', '今天', I.home], ['goals', '目標', I.flag], ['habits', '習慣', I.habit],
   ['calendar', '日曆', I.cal], ['insights', '洞察', I.chart], ['diary', '五年日記', I.book]
@@ -31,15 +32,36 @@ let lastToday = ymd();
 const acts = { ...today.acts };
 const change = {};
 const enter = { ...today.enter };
-[goals, habits, calendar, insights, diary, settings].forEach((m) => { Object.assign(acts, m.acts || {}); Object.assign(change, m.change || {}); Object.assign(enter, m.enter || {}); });
+[goals, habits, calendar, insights, diary, settings, widget].forEach((m) => { Object.assign(acts, m.acts || {}); Object.assign(change, m.change || {}); Object.assign(enter, m.enter || {}); });
 Object.assign(acts, {
   'pick-date'(el) { ctx.setDate(el.dataset.date); },
   'quick-start'() { quickStart(); },
   'fab'() { if (C.running()) acts.stop(); else quickStart(); }
 });
 
+// Links like #/start?cat=play, #/start?habit=<id>, #/start?title=讀書&cat=life, #/stop
+// let an iPhone Shortcut or a bookmark start/stop a timer in one tap.
+function deepLink() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [name, q] = h.split('?');
+  if (name !== 'start' && name !== 'stop') return false;
+  const p = new URLSearchParams(q || '');
+  if (name === 'stop') { const e = A.stopTimer(); toast(e ? '已停止計時' : '沒有在計時'); }
+  else {
+    const hb = p.get('habit') && S.get('habits', p.get('habit'));
+    const cat = p.get('cat') && S.get('cats', p.get('cat'));
+    if (hb) A.startFromHabit(hb);
+    else if (cat || p.get('title')) A.startTimer({ title: p.get('title') || cat.name, catId: cat ? cat.id : '' });
+    else { toast('連結裡找不到這個分類或習慣'); }
+    if (hb || cat || p.get('title')) toast('開始計時：' + (hb ? hb.name : p.get('title') || cat.name));
+  }
+  const next = p.get('then') || (document.body.dataset.entry === 'widget' ? 'widget' : 'today');
+  history.replaceState(null, '', '#/' + next);
+  return true;
+}
+
 function route() {
-  const r = (location.hash.replace(/^#\/?/, '') || 'today').split('?')[0];
+  const r = (location.hash.replace(/^#\/?/, '') || (document.body.dataset.entry === 'widget' ? 'widget' : 'today')).split('?')[0];
   return ROUTES[r] ? r : 'today';
 }
 
@@ -71,6 +93,7 @@ function render(force) {
   const r = route();
   const v = ROUTES[r];
   const main = document.getElementById('main');
+  document.body.classList.toggle('widget-mode', r === 'widget');
   main.innerHTML = v.render(ctx);
   v.afterRender && v.afterRender(ctx, main);
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === r));
@@ -143,7 +166,7 @@ function init() {
   document.addEventListener('pointerup', () => { pressing = false; flushDirty(); }, true);
   document.addEventListener('pointercancel', () => { pressing = false; flushDirty(); }, true);
   document.addEventListener('focusout', flushDirty);
-  window.addEventListener('hashchange', () => { closeAll(); render(); document.getElementById('main').scrollTop = 0; window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => { closeAll(); deepLink(); render(); document.getElementById('main').scrollTop = 0; window.scrollTo(0, 0); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { const a = document.activeElement; if (a && a.blur) a.blur(); }
     else render();
@@ -159,6 +182,7 @@ function init() {
     if (t !== lastToday) { if (ctx.date === lastToday) ctx.date = t; lastToday = t; }
     if (!isOpen()) render();
   }, 60000);
+  deepLink();
   render();
   Y.init();
 }

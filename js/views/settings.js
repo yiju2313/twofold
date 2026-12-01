@@ -7,6 +7,35 @@ import { loadDemo } from '../demo.js';
 import { I, toast, confirmBox } from '../ui.js';
 import { esc, ymd } from '../util.js';
 
+function base() { return location.href.split('#')[0].replace(/[^/]*$/, ''); }
+
+function widgetCard() {
+  const b = base();
+  const rows = [
+    ...C.cats().map((c) => ({ label: (c.emoji ? c.emoji + ' ' : '') + c.name, url: b + 'index.html#/start?cat=' + encodeURIComponent(c.id) })),
+    ...C.habits().map((h) => ({ label: '習慣 · ' + h.name, url: b + 'index.html#/start?habit=' + encodeURIComponent(h.id) })),
+    { label: '停止計時', url: b + 'index.html#/stop' }
+  ];
+  return `<section class="card" style="display:flex;flex-direction:column;gap:12px"><div class="card-head" style="margin:0"><h2>小組件與一鍵計時</h2><a class="btn sm primary" href="widget.html" target="_blank">打開小組件</a></div>
+    <details><summary style="cursor:pointer;font-size:14px;font-weight:600">Mac：放在桌面一角</summary>
+      <ol style="font-size:14px;line-height:1.7;padding-left:20px;margin:8px 0 0">
+        <li>用 Chrome 打開「小組件」這頁。</li>
+        <li>網址列右邊的安裝圖示（或選單 →「投放、儲存及分享」→「將頁面安裝為應用程式」）。Safari 則是「檔案 → 加入 Dock」。</li>
+        <li>它會變成一個獨立的小視窗，拉成想要的大小放在桌面角落就好，下次從 Dock 或 Launchpad 打開。</li>
+      </ol></details>
+    <details><summary style="cursor:pointer;font-size:14px;font-weight:600">iPhone：主畫面圖示</summary>
+      <ol style="font-size:14px;line-height:1.7;padding-left:20px;margin:8px 0 0">
+        <li>Safari 打開「小組件」這頁 → 分享 →「加入主畫面」，會多一個「Twofold 計時」圖示，打開就是快速計時面板。</li>
+        <li>想要「按一下就開始某個計時」：打開「捷徑」app → 新增捷徑 →「打開 URL」→ 貼上下面的連結 → 捷徑設定裡「加入主畫面」，換個圖示和名字。</li>
+        <li>捷徑會用 Safari 打開，而主畫面的 Twofold 有自己的一份資料；要讓兩邊看到同一個計時，請先開啟「手機與電腦同步」。</li>
+      </ol></details>
+    <div><div class="list-h" style="margin-top:0">一鍵計時連結</div>
+      ${rows.map((r) => `<div class="link-row"><span style="min-width:110px">${esc(r.label)}</span><code>${esc(r.url)}</code><button class="btn sm" data-act="copy-link" data-url="${esc(r.url)}">複製</button></div>`).join('')}
+    </div>
+    <p class="muted" style="font-size:12px">在分類裡可以設定小組件上的 emoji 圖示，或把某個分類從快速計時拿掉。</p>
+  </section>`;
+}
+
 export function render() {
   const st = Y.getStatus();
   const cfg = Y.getConfig();
@@ -28,6 +57,7 @@ export function render() {
           <div class="two"><div class="field"><label for="fb-em">Email</label><input id="fb-em" type="email" autocomplete="username"></div><div class="field"><label for="fb-pw">密碼（至少 6 碼）</label><input id="fb-pw" type="password" autocomplete="current-password"></div></div>
           <div class="row wrap"><button class="btn primary" data-act="fb-signin">登入</button><button class="btn" data-act="fb-create">建立帳號</button><button class="btn ghost danger" data-act="fb-clear">移除同步設定</button></div>`}
       </section>
+      ${widgetCard()}
     </div>
     <div class="col-side">
       <section class="card" style="display:flex;flex-direction:column;gap:10px"><h2>五年日記</h2>
@@ -47,6 +77,11 @@ export function render() {
 }
 
 export const acts = {
+  async 'copy-link'(el) {
+    const url = el.dataset.url;
+    try { await navigator.clipboard.writeText(url); toast('已複製連結'); }
+    catch { const r = document.createRange(); r.selectNodeContents(el.previousElementSibling); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('已選取連結，請按複製'); }
+  },
   'cat-new'() { F.editCat(); },
   'cat-edit'(el) { F.editCat(S.get('cats', el.dataset.id)); },
   async 'fb-save'() {

@@ -163,11 +163,15 @@ export function editCat(c) {
   const isEdit = !!c;
   const box = modal(`<form><h2>${isEdit ? '編輯分類' : '新增分類'}</h2>
     <div class="field"><label for="c-n">名稱</label><input id="c-n" type="text" name="name" value="${esc(c?.name || '')}" required autofocus></div>
+    <div class="two">
+      <div class="field"><label for="c-e">小組件圖示（可放一個 emoji）</label><input id="c-e" type="text" name="emoji" value="${esc(c?.emoji || '')}" maxlength="4" placeholder="例如 📚"></div>
+      <div class="field"><span class="lbl">顯示在小組件</span><label class="row" style="min-height:44px;font-size:14px"><input type="checkbox" name="quick" ${c?.quick === false ? '' : 'checked'} style="width:20px;height:20px"> 放進快速計時</label></div>
+    </div>
     <div class="field"><span class="lbl">顏色</span>${swatches('color', c?.color || '#3F6FD8')}</div>
     ${actions(isEdit)}</form>`);
   wire(box, (f) => {
     if (!f.name.trim()) return false;
-    S.put('cats', { ...(c || {}), name: f.name.trim(), color: f.color, order: c?.order ?? C.cats().length });
+    S.put('cats', { ...(c || {}), name: f.name.trim(), color: f.color, emoji: f.emoji.trim(), quick: !!f.quick, order: c?.order ?? C.cats().length });
   }, async () => { if (await confirmBox('刪除這個分類？用到它的紀錄會變成「未分類」。', '刪除')) S.remove('cats', c.id); });
 }
 

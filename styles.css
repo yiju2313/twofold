@@ -222,8 +222,11 @@ main { flex: 1; min-width: 0; padding: 28px 32px 120px; display: flex; flex-dire
   .today-cols .tl-axis { width: 24px; }
   .today-cols .tl-axis span { right: 4px; font-size: 10px; }
   .today-cols .tl-scroll { max-height: calc(100dvh - 250px); }
-  .today-cols .blk-plan { padding: 0; left: 2px; right: 2px; border-radius: 6px; }
-  .today-cols .blk-plan > *, .today-cols .blk-plan .go { display: none; }
+  /* Plan name across the whole box; where something was actually done, the solid block covers the right part. */
+  .today-cols .blk-plan, .today-cols .blk-plan.has-go { padding: 2px 4px; left: 2px; right: 2px; border-radius: 6px; justify-content: flex-start; }
+  .today-cols .blk-plan .s, .today-cols .blk-plan .go { display: none; }
+  .today-cols .blk-plan .t { font-size: 10px; line-height: 1.2; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-word; max-width: 100%; }
+  .today-cols .blk-plan.lane { padding-right: 4px; }
   .today-cols .blk-act { left: 40%; right: 3px; padding: 0 4px; border-radius: 5px; justify-content: center; }
   .today-cols .blk-act.unplanned { left: 2px; }
   .today-cols .blk-act .t { font-size: 10px; }

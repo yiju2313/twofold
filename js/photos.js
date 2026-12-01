@@ -47,6 +47,8 @@ async function save(rec) {
   cache.set(rec.id, rec.del ? null : rec);
 }
 
+export async function get(id) { const r = await tx('readonly', (s) => s.get(id)); return r && !r.del ? r : null; }
+
 export async function all() { return (await tx('readonly', (s) => s.getAll())) || []; }
 
 export async function add(file, date) {

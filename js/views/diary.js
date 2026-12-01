@@ -2,6 +2,7 @@
 import * as S from '../store.js';
 import * as C from '../calc.js';
 import * as P from '../photos.js';
+import { zip, dataUrlBytes, download } from '../zip.js';
 import { I, modal, closeAll, toast, confirmBox } from '../ui.js';
 import { esc, ymd, addDays, parseYmd, pad, WD, dur } from '../util.js';
 
@@ -66,12 +67,90 @@ export function render(ctx) {
     <div><h1>五年日記</h1><p class="sub">同一天，${start}–${start + 4} 五個年份並排看</p></div>
     <div class="row"><button class="icon-btn" data-act="pick-date" data-date="${addDays(ctx.date, -1)}" aria-label="前一天">${I.left}</button>
       <label class="sr" for="dy-pick">選日期</label><input id="dy-pick" type="date" value="${ctx.date}" data-change="diary-pick" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff">
-      <button class="icon-btn" data-act="pick-date" data-date="${addDays(ctx.date, 1)}" aria-label="後一天">${I.right}</button><a class="icon-btn bare show-phone" href="#/settings" aria-label="設定">${I.gear}</a></div>
+      <button class="icon-btn" data-act="pick-date" data-date="${addDays(ctx.date, 1)}" aria-label="後一天">${I.right}</button>
+      <button class="btn" data-act="diary-export">匯出日記</button><a class="icon-btn bare show-phone" href="#/settings" aria-label="設定">${I.gear}</a></div>
   </div>
   <div style="display:flex;flex-direction:column;gap:14px;max-width:900px">${rows}</div>`;
 }
 
+// ---------- export ----------
+function entriesIn(from, to) {
+  return S.all('diary').filter((e) => e.id >= from && e.id <= to && ((e.text || '').trim() || e.rating || (e.photos || []).length)).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+async function buildExport(from, to, withPhotos, withTime) {
+  const list = entriesIn(from, to);
+  const files = [];
+  let md = `# 五年日記\n\n${from} – ${to} · ${list.length} 天\n`;
+  for (const e of list) {
+    const d = parseYmd(e.id);
+    md += `\n## ${e.id} 週${WD[d.getDay()]}${e.rating ? ' ' + '★'.repeat(e.rating) + '☆'.repeat(5 - e.rating) : ''}\n\n`;
+    if ((e.text || '').trim()) md += e.text.trim() + '\n\n';
+    if (withTime) {
+      const st = C.dayStats(e.id);
+      if (st.planned || st.actual) md += `> 計畫 ${dur(st.planned)} · 實際 ${dur(st.actual)}${st.accuracy !== null ? ' · 準確度 ' + Math.round(st.accuracy * 100) + '%' : ''}${st.unplanned ? ' · 計畫外 ' + dur(st.unplanned) : ''}\n\n`;
+    }
+    if (withPhotos) {
+      let n = 0;
+      for (const id of e.photos || []) {
+        const rec = await P.get(id);
+        if (!rec) continue;
+        const name = `photos/${e.id}-${++n}.jpg`;
+        files.push({ name, data: dataUrlBytes(rec.dataUrl) });
+        md += `![](${name})\n`;
+      }
+      if (n) md += '\n';
+    }
+  }
+  return { md, files, count: list.length };
+}
+
+function exportDialog(ctx) {
+  const today = ymd();
+  const y = today.slice(0, 4);
+  const box = modal(`<form><h2>匯出日記</h2>
+    <div class="field"><span class="lbl">範圍</span><div class="seg" role="group" aria-label="範圍" style="align-self:flex-start">
+      <button type="button" data-r="all" class="on">全部</button><button type="button" data-r="year">${y} 年</button><button type="button" data-r="month">這個月</button><button type="button" data-r="custom">自訂</button></div></div>
+    <div class="two"><div class="field"><label for="ex-f">從</label><input id="ex-f" type="date" name="from"></div><div class="field"><label for="ex-t">到</label><input id="ex-t" type="date" name="to"></div></div>
+    <label class="row" style="font-size:14px;min-height:40px"><input type="checkbox" name="photos" checked style="width:20px;height:20px"> 包含照片（會變成 .zip：日記.md ＋ photos 資料夾）</label>
+    <label class="row" style="font-size:14px;min-height:40px"><input type="checkbox" name="time" style="width:20px;height:20px"> 每天附上時間摘要（計畫、實際、準確度）</label>
+    <p class="muted" data-count style="font-size:13px;margin:0"></p>
+    <p class="muted" style="font-size:12px;margin:0">Markdown 格式，可以直接放進 Obsidian，或用任何文字編輯器打開。</p>
+    <div class="modal-actions"><button type="button" class="btn" data-cancel>取消</button><button type="submit" class="btn primary">匯出</button></div></form>`);
+  const all = S.all('diary').map((e) => e.id).sort();
+  const f = box.querySelector('#ex-f'), t = box.querySelector('#ex-t'), cnt = box.querySelector('[data-count]');
+  const set = (r) => {
+    box.querySelectorAll('[data-r]').forEach((b) => b.classList.toggle('on', b.dataset.r === r));
+    if (r === 'all') { f.value = all[0] || today; t.value = all[all.length - 1] || today; }
+    if (r === 'year') { f.value = y + '-01-01'; t.value = y + '-12-31'; }
+    if (r === 'month') { f.value = today.slice(0, 8) + '01'; t.value = today; }
+    upd();
+  };
+  const upd = () => {
+    const l = entriesIn(f.value, t.value);
+    const ph = l.reduce((n, e) => n + (e.photos || []).length, 0);
+    cnt.textContent = l.length ? `會匯出 ${l.length} 天的日記${ph ? '、' + ph + ' 張照片' : ''}` : '這段期間沒有日記';
+  };
+  box.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => set(b.dataset.r)));
+  f.onchange = t.onchange = () => { box.querySelectorAll('[data-r]').forEach((b) => b.classList.toggle('on', b.dataset.r === 'custom')); upd(); };
+  set('all');
+  box.querySelector('[data-cancel]').onclick = closeAll;
+  box.querySelector('form').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const withPhotos = box.querySelector('[name=photos]').checked, withTime = box.querySelector('[name=time]').checked;
+    const from = f.value <= t.value ? f.value : t.value, to = f.value <= t.value ? t.value : f.value;
+    const { md, files, count } = await buildExport(from, to, withPhotos, withTime);
+    if (!count) { toast('這段期間沒有日記'); return; }
+    const base = 'twofold-diary_' + from + '_' + to; // ASCII: some browsers drop non-ASCII download names
+    if (files.length) download(zip([{ name: base + '.md', data: md }, ...files]), base + '.zip');
+    else download(new Blob([md], { type: 'text/markdown;charset=utf-8' }), base + '.md');
+    closeAll();
+    toast('已匯出 ' + count + ' 天' + (files.length ? '、' + files.length + ' 張照片' : ''));
+  };
+}
+
 export const acts = {
+  'diary-export'(el, ev, ctx) { exportDialog(ctx); return 'keep'; },
   'photo-open'(el) {
     const rec = P.peek(el.dataset.id); if (!rec || rec === P.LOADING) return 'keep';
     const ds = el.dataset.date;

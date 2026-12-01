@@ -244,3 +244,10 @@ main { flex: 1; min-width: 0; padding: 28px 32px 120px; display: flex; flex-dire
 }
 .legend i { display: inline-block; }
 .blk-plan.lane .go { left: auto; right: 4px; }
+
+/* drag to plan */
+[data-drag] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.drag-ghost { position: absolute; z-index: 5; border-radius: 8px; box-sizing: border-box; padding: 3px 6px; font-size: 11px; font-weight: 700; overflow: hidden; pointer-events: none; white-space: nowrap; }
+.drag-ghost.plan { border: 2px dashed var(--accent); background: rgba(227, 238, 232, .9); color: var(--accent); }
+.drag-ghost.actual { background: var(--accent); color: #fff; opacity: .85; }
+body.dragging, body.dragging * { cursor: ns-resize !important; }

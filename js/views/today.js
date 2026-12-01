@@ -106,7 +106,7 @@ export function render(ctx) {
     <section class="card tl-card col-main" aria-label="計畫與實際時間軸">
       <div class="tl-summary">
         <span>計畫 <b>${dur(st.planned)}</b> · 實際 <b>${dur(st.actual)}</b> · 計畫外 <b style="color:var(--over)">${dur(st.unplanned)}</b> · 準確度 <b style="color:var(--accent)">${acc}</b></span>
-        <span class="legend"><span><i class="lg-plan"></i>計畫</span><span><i class="lg-act"></i>實際</span><span class="hide-phone muted">點空白處可開始計時或補記</span></span>
+        <span class="legend"><span><i class="lg-plan"></i>計畫</span><span><i class="lg-act"></i>實際</span><span class="hide-phone muted">拖曳空白處：左邊新增計畫、右邊補記</span></span>
       </div>
       <div class="tl-scroll" data-scroll="${date}">${tl.html}</div>
     </section>

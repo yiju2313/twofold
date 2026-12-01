@@ -4,6 +4,7 @@ import * as A from './actions.js';
 import * as Y from './sync.js';
 import { I, closeAll, isOpen, toast } from './ui.js';
 import { quickStart } from './quick.js';
+import { installDrag } from './drag.js';
 import { ymd, clock, esc } from './util.js';
 import * as today from './views/today.js';
 import * as goals from './views/goals.js';
@@ -146,6 +147,7 @@ function init() {
     if (document.visibilityState === 'hidden') { const a = document.activeElement; if (a && a.blur) a.blur(); }
     else render();
   });
+  installDrag();
   S.subscribe(render);
   Y.onStatus(renderSync);
   setInterval(tick, 1000);

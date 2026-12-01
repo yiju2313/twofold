@@ -19,7 +19,7 @@ function weekHTML(date) {
     const st = C.dayStats(d);
     const isT = d === today;
     head += `<div class="wk-head ${isT ? 'today' : ''}" style="flex:1;min-width:0" data-act="open-day" data-date="${d}" role="button" tabindex="0"><span class="muted" style="font-size:12px">週${WD[parseYmd(d).getDay()]}</span><span class="n">${parseYmd(d).getDate()}</span><span class="muted num" style="font-size:11px;white-space:nowrap">${st.planned || st.actual ? '計 ' + dur(st.planned) + ' · 實 ' + dur(st.actual) : '—'}</span></div>`;
-    body += `<div class="wk-col ${isT ? 'today' : ''}" style="height:${(H1 - H0) * PXH}px" data-act="open-day" data-date="${d}">`;
+    body += `<div class="wk-col ${isT ? 'today' : ''}" style="height:${(H1 - H0) * PXH}px" data-act="open-day" data-date="${d}" data-drag data-h0="${H0}" data-pxh="${PXH}" data-split="0.5">`;
     for (let h = H0; h <= H1; h++) body += `<div class="tl-hour" style="top:${y(h * 60)}px"></div>`;
     st.occs.forEach((o) => {
       const t = tone(C.cat(o.plan.catId).color);
@@ -34,7 +34,7 @@ function weekHTML(date) {
     body += '</div>';
   }
   return `<section class="card" style="overflow-x:auto;padding:12px">${head}</div><div class="tl-scroll" data-wkscroll style="max-height:calc(100dvh - 300px);min-width:760px">${body}</div></div></section>
-    <div class="legend"><span><i class="lg-plan"></i>左半：計畫</span><span><i class="lg-act"></i>右半：實際</span><span>點某一天打開它的時間軸</span></div>`;
+    <div class="legend"><span><i class="lg-plan"></i>左半：計畫</span><span><i class="lg-act"></i>右半：實際</span><span>拖曳左半新增計畫、右半補記實際（手機：按住再拖）</span><span>點一下打開那天的時間軸</span></div>`;
 }
 
 function monthHTML(date) {

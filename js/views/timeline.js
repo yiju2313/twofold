@@ -20,7 +20,7 @@ export function timelineHTML(date, pxh) {
   const isToday = date === ymd();
   let html = `<div class="tl" style="height:${H + 12}px" data-h0="${h0}" data-pxh="${pxh}"><div class="tl-axis">`;
   for (let h = h0; h <= h1; h++) html += `<span style="top:${y(h * 60) + 6}px">${h}${pxh >= 48 ? ':00' : ''}</span>`;
-  html += `</div><div class="tl-track" data-act="tl-empty" style="margin-top:6px;height:${H}px">`;
+  html += `</div><div class="tl-track" data-act="tl-empty" data-drag data-date="${date}" data-h0="${h0}" data-pxh="${pxh}" data-split="0.38" style="margin-top:6px;height:${H}px">`;
   for (let h = h0; h <= h1; h++) html += `<div class="tl-hour" style="top:${y(h * 60)}px"></div>`;
 
   // Overlapping plans sit side by side in lanes.

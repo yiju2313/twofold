@@ -3,7 +3,7 @@
 import { uid } from './util.js';
 
 const KEY = 'twofold:v1';
-export const COLLECTIONS = ['cats', 'plans', 'entries', 'todos', 'habits', 'checks', 'goals', 'diary', 'meta'];
+export const COLLECTIONS = ['cats', 'plans', 'entries', 'todos', 'habits', 'checks', 'goals', 'diary', 'reviews', 'meta'];
 
 export const PALETTE = ['#8C918E', '#B4669E', '#3F6FD8', '#2E9E5B', '#2F7D7A', '#6D5BB8', '#A0662A', '#C2410C', '#B8941F', '#1B2420'];
 

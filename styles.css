@@ -302,3 +302,9 @@ body.widget-mode main { padding: 10px; padding-top: calc(10px + env(safe-area-in
 .w-foot a { text-decoration: none; font-weight: 600; }
 .link-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line2); font-size: 13px; }
 .link-row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
+
+/* 復盤 reason chips */
+.reason-chips { display: flex; gap: 4px; margin-top: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.reason-chips::-webkit-scrollbar { display: none; }
+.reason-chips button { flex: none; min-height: 26px; padding: 0 8px; border-radius: 13px; border: 1px solid var(--line); background: #fff; font-size: 11px; color: var(--ink2); white-space: nowrap; }
+.reason-chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }

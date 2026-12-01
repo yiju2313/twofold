@@ -88,7 +88,8 @@ function computeDayStats(date) {
     actual += len;
     add(en.entry.catId, 'a', len);
     const matches = occInfo.some((oi) => oi.mine.includes(en));
-    if (!matches) { unplanned += len; unplannedList.push(en); }
+    // Habit time was planned by the habit itself, so it isn't "計畫外".
+    if (!matches && !en.entry.habitId) { unplanned += len; unplannedList.push(en); }
   });
 
   const accuracy = plannedSoFar > 0 ? matched / plannedSoFar : null;

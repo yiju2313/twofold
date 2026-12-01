@@ -1,9 +1,16 @@
 // 洞察: plan vs actual by category, where the day drifted, accuracy trend.
 import * as C from '../calc.js';
+import * as S from '../store.js';
 import { I } from '../ui.js';
 import { esc, ymd, addDays, startOfWeek, parseYmd, pad, monthDays, dur, diffLabel, fmtDate, WD, min2hm } from '../util.js';
 
 let range = 'day';
+
+// 復盤: why the day drifted, and what to change. One review per day / week / month.
+const REASONS = ['估太少', '估太多', '臨時插進來', '分心拖延', '太累', '計畫不實際', '其他'];
+const devKey = (dv) => dv.kind + '|' + Math.round(dv.at) + '|' + dv.title;
+const reviewId = (from) => (range === 'day' ? 'd:' : range === 'week' ? 'w:' : 'm:') + (range === 'month' ? from.slice(0, 7) : from);
+function review(id) { return S.get('reviews', id) || { id }; }
 
 function period(date) {
   const d = parseYmd(date);
@@ -36,7 +43,12 @@ export function render(ctx) {
   let devHTML = '';
   if (range === 'day') {
     const devs = rs.days[0].devs;
-    devHTML = devs.map((dv) => `<div class="item" style="align-items:flex-start;padding:8px 0"><span class="num muted" style="width:44px;flex:none;font-size:12px;padding-top:2px">${min2hm(dv.at)}</span><div class="grow"><div style="font-size:14px;font-weight:600">${esc(dv.title)}</div><div class="muted" style="font-size:13px">${esc(dv.note)}</div></div></div>`).join('') || '<p class="empty">目前都照計畫走。</p>';
+    const rv = review('d:' + p.from);
+    devHTML = devs.map((dv) => {
+      const k = devKey(dv), cur = rv.reasons?.[k];
+      return `<div class="item" style="align-items:flex-start;padding:8px 0"><span class="num muted" style="width:44px;flex:none;font-size:12px;padding-top:2px">${min2hm(dv.at)}</span><div class="grow"><div style="font-size:14px;font-weight:600">${esc(dv.title)}</div><div class="muted" style="font-size:13px">${esc(dv.note)}</div>
+        <div class="reason-chips" role="group" aria-label="原因">${REASONS.map((r) => `<button type="button" class="${cur === r ? 'on' : ''}" aria-pressed="${cur === r}" data-act="rev-reason" data-date="${p.from}" data-k="${esc(k)}" data-r="${r}">${r}</button>`).join('')}</div></div></div>`;
+    }).join('') || '<p class="empty">目前都照計畫走。</p>';
   } else {
     const ranked = rs.days.filter((d) => d.accuracy !== null).sort((a, b) => a.accuracy - b.accuracy).slice(0, 5);
     devHTML = ranked.map((d) => `<div class="item" data-act="open-day" data-date="${d.date}" style="cursor:pointer"><span class="grow"><span style="font-size:14px;font-weight:600">${fmtDate(d.date)}</span><br><span class="muted" style="font-size:12px">計畫 ${dur(d.planned)} · 實際 ${dur(d.actual)} · 計畫外 ${dur(d.unplanned)}</span></span><span class="chip ${d.accuracy < 0.6 ? 'over' : d.accuracy < 0.85 ? 'under' : 'ok'}">${Math.round(d.accuracy * 100)}%</span></div>`).join('') || '<p class="empty">還沒有可以比較的日子。</p>';
@@ -78,9 +90,69 @@ export function render(ctx) {
   </div>
   <div class="cols">
     <section class="card col-main"><div class="card-head"><h2>分類對照：預計 vs 實際</h2><div class="legend"><span><i class="lg-plan"></i>預計</span><span><i class="lg-act"></i>實際</span></div></div>${catRows}</section>
-    <section class="card col-side"><div class="card-head"><h2>${range === 'day' ? '今天哪裡偏了' : '最偏離計畫的幾天'}</h2></div>${devHTML}</section>
+    <section class="card col-side"><div class="card-head"><h2>${range === 'day' ? (p.from === ymd() ? '今天' : '這天') + '哪裡偏了' : '最偏離計畫的幾天'}</h2></div>${devHTML}</section>
   </div>
+  ${reflectHTML(p, rs)}
   ${strip}${trend}`;
 }
 
-export const acts = { 'ins-range'(el) { range = el.dataset.r; } };
+function reflectHTML(p, rs) {
+  const id = reviewId(p.from);
+  const rv = review(id);
+  const word = range === 'day' ? (p.from === ymd() ? '今天' : '這天') : range === 'week' ? '這週' : '這個月';
+  // facts to reflect on
+  const cats = Object.entries(rs.byCat).map(([cid, v]) => ({ c: C.cat(cid), d: v.a - v.p })).filter((x) => Math.abs(x.d) >= 5).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
+  const facts = [
+    `計畫 ${dur(rs.planned)} · 實際 ${dur(rs.actual)}${rs.accuracy !== null ? ' · 準確度 ' + Math.round(rs.accuracy * 100) + '%' : ''}`,
+    rs.unplanned ? `計畫外 ${dur(rs.unplanned)}` : '',
+    cats.length ? '差最多：' + cats.map((x) => esc(x.c.name) + ' ' + diffLabel(x.d)).join('、') : ''
+  ].filter(Boolean);
+  // reasons tagged on each day's deviations, tallied for the period
+  const tally = {};
+  rs.days.forEach((d) => Object.values(review('d:' + d.date).reasons || {}).forEach((r) => { tally[r] = (tally[r] || 0) + 1; }));
+  const tallyList = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+  const maxT = Math.max(1, ...tallyList.map((x) => x[1]));
+  // shorter reviews of the days in this week / month
+  const dayNotes = range === 'day' ? [] : rs.days.map((d) => ({ d: d.date, r: review('d:' + d.date) })).filter((x) => x.r.good || x.r.why || x.r.next);
+  const field = (key, label, ph) => `<div class="field"><label for="rv-${key}">${label}</label><textarea id="rv-${key}" rows="3" data-change="rev-text" data-id="${id}" data-f="${key}" placeholder="${ph}" style="min-height:76px">${esc(rv[key] || '')}</textarea></div>`;
+  return `<section class="card" aria-label="復盤反思" style="display:flex;flex-direction:column;gap:14px">
+    <div class="card-head" style="margin:0"><h2>復盤反思 · ${esc(p.label)}</h2>${rv.u ? `<span class="muted" style="font-size:12px">已儲存 ${new Date(rv.u).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>` : ''}</div>
+    <div style="background:#F7F6F2;border-radius:12px;padding:12px 14px;font-size:13px;color:var(--ink2);line-height:1.7">${facts.map((f) => `<div>${f}</div>`).join('') || '還沒有資料'}</div>
+    ${tallyList.length ? `<div><div class="list-h" style="margin-top:0">${word}偏離的原因</div>${tallyList.map(([r, n]) => `<div class="row" style="font-size:13px;padding:3px 0"><span style="width:84px">${r}</span><span class="grow" style="height:8px;background:var(--bg);border-radius:4px;position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:${n / maxT * 100}%;background:var(--accent);border-radius:4px"></span></span><span class="num muted" style="width:28px;text-align:right">${n}</span></div>`).join('')}</div>`
+      : range === 'day' ? '<p class="muted" style="font-size:12px;margin:0">在上面「今天哪裡偏了」每一項點一個原因，週和月的復盤會幫你統計。</p>' : ''}
+    <div class="cols" style="gap:12px">
+      <div class="grow" style="flex:1 1 220px">${field('good', word + '做得好的', '例如：早上準時開始寫作業')}</div>
+      <div class="grow" style="flex:1 1 220px">${field('why', '為什麼偏離計畫', '例如：吃完飯順手玩了一小時')}</div>
+      <div class="grow" style="flex:1 1 220px">${field('next', '下次怎麼調整', '例如：Play 先排進計畫，設 45 分鐘')}</div>
+    </div>
+    ${dayNotes.length ? `<div><div class="list-h" style="margin-top:0">這段期間每天的復盤</div>${dayNotes.map((x) => `<div class="item" data-act="rev-open-day" data-date="${x.d}" style="cursor:pointer;align-items:flex-start;padding:8px 0"><span class="muted" style="width:86px;flex:none;font-size:12px;padding-top:2px">${fmtDate(x.d)}</span><span class="grow" style="font-size:13px;line-height:1.5">${[x.r.good && '<b>好</b> ' + esc(x.r.good), x.r.why && '<b>偏</b> ' + esc(x.r.why), x.r.next && '<b>改</b> ' + esc(x.r.next)].filter(Boolean).join('<br>')}</span></div>`).join('')}</div>` : ''}
+  </section>`;
+}
+
+// Writing a review for today ticks a habit called 復盤, if there is one.
+function tickReviewHabit(id) {
+  if (id !== 'd:' + ymd()) return;
+  const h = C.habits().find((x) => /復盤|复盘|review/i.test(x.name));
+  if (h) S.put('checks', { id: h.id + '|' + ymd(), done: true });
+}
+
+export const acts = {
+  'ins-range'(el) { range = el.dataset.r; },
+  'rev-reason'(el) {
+    const id = 'd:' + el.dataset.date;
+    const rv = review(id);
+    const reasons = { ...(rv.reasons || {}) };
+    if (reasons[el.dataset.k] === el.dataset.r) delete reasons[el.dataset.k]; else reasons[el.dataset.k] = el.dataset.r;
+    S.put('reviews', { ...rv, id, reasons });
+  },
+  'rev-open-day'(el, ev, ctx) { ctx.setDate(el.dataset.date); range = 'day'; }
+};
+
+export const change = {
+  'rev-text'(el) {
+    const rv = review(el.dataset.id);
+    if ((rv[el.dataset.f] || '') === el.value) return;
+    S.put('reviews', { ...rv, id: el.dataset.id, [el.dataset.f]: el.value });
+    if (el.value.trim()) tickReviewHabit(el.dataset.id);
+  }
+};

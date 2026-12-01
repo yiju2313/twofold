@@ -3,9 +3,52 @@ import * as S from '../store.js';
 import * as C from '../calc.js';
 import * as F from '../forms.js';
 import * as Y from '../sync.js';
+import * as K from '../calsync.js';
 import { loadDemo } from '../demo.js';
 import { I, toast, confirmBox } from '../ui.js';
 import { esc, ymd } from '../util.js';
+
+function calCard() {
+  const sv = K.serverInfo();
+  const cfg = K.config();
+  const last = K.lastResult();
+  const head = `<div class="card-head" style="margin:0"><h2>Mac 行事曆（iCloud）</h2>${cfg.enabled && sv && sv.configured ? `<span class="chip ${last.error ? 'over' : 'ok'}">${K.isSyncing() ? '同步中…' : last.error ? '同步失敗' : '雙向同步中'}</span>` : ''}</div>`;
+  if (sv === null) return `<section class="card">${head}<p class="muted">檢查中…</p></section>`;
+  if (!sv) return `<section class="card" style="display:flex;flex-direction:column;gap:10px">${head}
+    <p style="font-size:14px;line-height:1.6">行事曆同步要在 Mac 上用 <code>serve.py</code> 開啟 Twofold（取代原本的 <code>python3 -m http.server</code>）：</p>
+    <pre style="background:var(--bg);padding:10px 12px;border-radius:10px;font-size:13px;overflow-x:auto;margin:0">cd twofold
+python3 serve.py</pre>
+    <p class="muted" style="font-size:13px">然後打開 http://localhost:8000 。想先試試看、不接 iCloud：<code>python3 serve.py --mock</code>。</p></section>`;
+  if (!sv.configured) return `<section class="card" style="display:flex;flex-direction:column;gap:12px">${head}
+    <p style="font-size:14px;line-height:1.6">用 iCloud 的「App 專用密碼」登入（不是你的 Apple ID 密碼）。到 <a href="https://account.apple.com" target="_blank" rel="noopener">account.apple.com</a> → 登入與安全性 → App 專用密碼 → 產生一組，名稱可以叫 Twofold。</p>
+    <div class="two"><div class="field"><label for="ic-u">Apple ID（email）</label><input id="ic-u" type="email" autocomplete="username"></div>
+    <div class="field"><label for="ic-p">App 專用密碼</label><input id="ic-p" type="password" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off"></div></div>
+    <div class="row"><button class="btn primary" data-act="ic-login">連線 iCloud</button></div>
+    <p class="muted" style="font-size:12px">密碼只存在這台 Mac 的 ~/.twofold/icloud.json（只有你的帳號讀得到），隨時可以在 Apple 帳號頁撤銷。</p></section>`;
+  const cals = cfg.calendars || [];
+  const imp = cfg.imports || {};
+  const catOpts = (v) => '<option value="">未分類</option>' + C.cats().map((c) => `<option value="${c.id}" ${c.id === v ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  return `<section class="card" style="display:flex;flex-direction:column;gap:12px">${head}
+    <p style="font-size:13px" class="muted">${sv.mock ? '示範模式（假的行事曆，資料不會寫到 iCloud）' : '已登入 ' + esc(sv.user || '')} · 時區 ${esc(sv.tz)}</p>
+    <div><div class="list-h" style="margin-top:0">要匯入哪些行事曆（變成 Twofold 的計畫）</div>
+      ${cals.filter((c) => c.name !== 'Twofold').map((c) => `<div class="item" style="gap:10px">
+        <label class="row grow" style="min-height:44px;cursor:pointer"><input type="checkbox" data-change="ic-import" data-url="${esc(c.url)}" ${imp[c.url] ? 'checked' : ''} style="width:20px;height:20px">
+          <span class="dot" style="background:${esc(c.color || '#8C918E')}"></span><span style="font-size:14px">${esc(c.name)}</span></label>
+        <label class="sr" for="ic-cat-${esc(c.name)}">${esc(c.name)} 的分類</label>
+        <select id="ic-cat-${esc(c.name)}" data-change="ic-cat" data-url="${esc(c.url)}" ${imp[c.url] ? '' : 'disabled'} style="min-height:36px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff">${catOpts(imp[c.url]?.catId)}</select>
+      </div>`).join('') || '<p class="muted">找不到行事曆</p>'}
+    </div>
+    <p class="muted" style="font-size:13px;line-height:1.6">在 Twofold 新增的計畫會寫到一個叫「Twofold」的行事曆（第一次啟用時自動建立）。兩邊改時間、改名稱、刪除都會互相更新；全天事件會變成那天的待辦。每月、隔週這類較複雜的重複行程只會匯入、不會被改寫。</p>
+    <div class="row wrap">
+      <label class="row" style="min-height:44px;font-size:15px;font-weight:600;cursor:pointer"><input type="checkbox" data-change="ic-enable" ${cfg.enabled ? 'checked' : ''} style="width:22px;height:22px"> 啟用雙向同步</label>
+      <span class="grow"></span>
+      <button class="btn sm" data-act="ic-sync" ${cfg.enabled ? '' : 'disabled'}>立即同步</button>
+      <button class="btn sm ghost" data-act="ic-refresh">重新讀取行事曆清單</button>
+      <button class="btn sm ghost danger" data-act="ic-logout">登出 iCloud</button>
+    </div>
+    ${last.error ? `<p style="font-size:13px;color:#B42318">⚠ ${esc(last.error)}</p>` : last.at ? `<p class="muted" style="font-size:12px">上次同步 ${new Date(last.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${esc(last.msg)}</p>` : ''}
+  </section>`;
+}
 
 function base() { return location.href.split('#')[0].replace(/[^/]*$/, ''); }
 
@@ -47,6 +90,7 @@ export function render() {
       <section class="card"><div class="card-head"><h2>分類</h2><button class="btn sm" data-act="cat-new">＋ 新增分類</button></div>
         ${C.cats().map((c) => `<div class="item" data-act="cat-edit" data-id="${c.id}" style="cursor:pointer"><span class="dot" style="background:${c.color};width:14px;height:14px;border-radius:7px"></span><span class="grow" style="font-size:15px">${esc(c.name)}</span><span class="muted">${I.right}</span></div>`).join('')}
       </section>
+      ${calCard()}
       <section class="card" style="display:flex;flex-direction:column;gap:12px"><div class="card-head" style="margin:0"><h2>手機與電腦同步</h2><span class="chip ${st.state === 'on' ? 'ok' : st.state === 'error' ? 'over' : 'under'}">${esc(st.text)}</span></div>
         ${!cfg ? `<p class="muted" style="font-size:14px;line-height:1.6">同步用你自己的免費 Firebase 專案。照 README 的步驟建立專案後，把 Firebase 給你的 <code>firebaseConfig</code> 整段貼在下面。</p>
           <div class="field"><label for="fb-cfg">Firebase 設定</label><textarea id="fb-cfg" placeholder="const firebaseConfig = { apiKey: &quot;...&quot;, authDomain: &quot;...&quot;, projectId: &quot;...&quot;, ... };" style="min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:12px"></textarea></div>
@@ -77,6 +121,16 @@ export function render() {
 }
 
 export const acts = {
+  async 'ic-login'() {
+    const u = document.getElementById('ic-u').value.trim(), pw = document.getElementById('ic-p').value.trim();
+    if (!u || !pw) { toast('請輸入 Apple ID 和 App 專用密碼'); return; }
+    toast('連線 iCloud 中…');
+    try { const cals = await K.login(u, pw); toast('已連線，找到 ' + cals.length + ' 個行事曆'); }
+    catch (e) { toast(e.message); }
+  },
+  async 'ic-logout'() { if (await confirmBox('登出 iCloud？已經匯入的計畫會留著。', '登出')) { await K.logout(); toast('已登出'); } },
+  async 'ic-sync'() { await K.syncNow(); const r = K.lastResult(); toast(r.error ? '同步失敗：' + r.error : '同步完成：' + r.msg); },
+  async 'ic-refresh'() { try { await K.refreshCalendars(); toast('已更新行事曆清單'); } catch (e) { toast(e.message); } },
   async 'copy-link'(el) {
     const url = el.dataset.url;
     try { await navigator.clipboard.writeText(url); toast('已複製連結'); }
@@ -127,6 +181,12 @@ async function auth(create) {
 }
 
 export const change = {
+  'ic-import'(el) { K.setImport(el.dataset.url, el.checked); K.syncSoon(500); },
+  'ic-cat'(el) { K.setImport(el.dataset.url, true, el.value); },
+  async 'ic-enable'(el) {
+    try { await K.enable(el.checked); toast(el.checked ? '已啟用，正在同步…' : '已停用行事曆同步'); }
+    catch (e) { el.checked = false; toast(e.message); }
+  },
   'diary-start'(el) { const v = Number(el.value); if (v > 1900) S.setMeta({ diaryStartYear: v }); },
   'import'(el) {
     const f = el.files[0]; if (!f) return;

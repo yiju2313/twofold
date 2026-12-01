@@ -6,6 +6,7 @@ import { I, closeAll, isOpen, toast } from './ui.js';
 import { quickStart } from './quick.js';
 import { installDrag } from './drag.js';
 import * as P from './photos.js';
+import * as K from './calsync.js';
 import { ymd, clock, esc } from './util.js';
 import * as today from './views/today.js';
 import * as goals from './views/goals.js';
@@ -174,6 +175,7 @@ function init() {
   installDrag();
   S.subscribe(render);
   P.subscribe(render);
+  K.onChange(() => { if (route() === 'settings') render(); });
   Y.onStatus(renderSync);
   setInterval(tick, 1000);
   setInterval(() => {
@@ -185,6 +187,7 @@ function init() {
   deepLink();
   render();
   Y.init();
+  K.start();
 }
 
 init();

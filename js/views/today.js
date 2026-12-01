@@ -5,6 +5,7 @@ import * as A from '../actions.js';
 import * as F from '../forms.js';
 import { timelineHTML } from './timeline.js';
 import { quickStart } from '../quick.js';
+import * as K from '../calsync.js';
 import { I, popover, closeAll, toast } from '../ui.js';
 import { esc, ymd, addDays, startOfWeek, fmtDate, WD, parseYmd, dur, diffLabel, min2hm, clock, nowMin } from '../util.js';
 
@@ -143,6 +144,11 @@ export const acts = {
     if (!oi) return;
     const o = oi.occ, isToday = o.date === ymd();
     let sub = '計畫 ' + o.plan.start + '–' + o.plan.end + (o.plan.rep ? '（重複）' : '');
+    const link = K.linkFor(o.plan.id);
+    if (link) {
+      const cal = (K.config().calendars || []).find((c) => c.url === link.cal);
+      sub += '\n行事曆：' + (cal ? cal.name : 'Twofold') + (link.readonly ? '（只匯入，改了不會寫回）' : '');
+    }
     if (oi.mine.length) sub += '\n實際 ' + min2hm(oi.first.s) + '–' + (oi.live ? '計時中' : min2hm(oi.last.e)) + ' · ' + dur(oi.actualMin);
     const p = popover(ev.clientX, ev.clientY, `<div class="t">${esc(o.plan.title)}</div><div class="s">${esc(sub)}</div>
       ${!oi.live && isToday ? `<button class="btn primary" data-a="go">${I.play} 依計畫開始計時</button>` : ''}

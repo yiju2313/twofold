@@ -3,10 +3,11 @@ import * as S from '../store.js';
 import * as C from '../calc.js';
 import * as F from '../forms.js';
 import { I } from '../ui.js';
+import { mix, normColor } from '../store.js';
 import { esc, ymd, parseYmd, pad, monthDays, dur, diffLabel } from '../util.js';
 import { goalsSeg } from './goals.js';
 
-const soft = (c) => ({ '#2F7D7A': '#CFE6E5', '#3F6FD8': '#D6E1F8', '#A0662A': '#EFDCC6', '#6D5BB8': '#DDD6F1', '#B4669E': '#F0D5E7', '#2E9E5B': '#CBEBD7', '#C2410C': '#F8D5C0', '#B8941F': '#F1E4B5', '#8C918E': '#E2E3E0', '#1B2420': '#D5D8D6' }[c] || '#E4E1D8');
+const soft = (c) => mix(normColor(c) || '#8C918E', '#FFFFFF', 0.72);
 
 function cellStyle(k, color) {
   switch (k) {

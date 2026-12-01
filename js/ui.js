@@ -1,6 +1,6 @@
 // Small UI kit: icons, modal, popover, toast, form pieces.
 import { esc } from './util.js';
-import { PALETTE } from './store.js';
+import { PALETTE, normColor } from './store.js';
 
 const P = (d, extra = '') => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 export const I = {
@@ -93,18 +93,42 @@ export function confirmBox(msg, okLabel = '確定') {
 
 // ---------- form bits ----------
 export function swatches(name, value) {
-  return `<div class="swatches" data-swatch="${name}">${PALETTE.map((c) => `<button type="button" aria-label="顏色 ${c}" class="${c === value ? 'on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}<input type="hidden" name="${name}" value="${value || PALETTE[0]}"></div>`;
+  const v = normColor(value) || PALETTE[0];
+  const custom = !PALETTE.includes(v);
+  return `<div class="swatches-wrap" data-swatch="${name}">
+    <div class="swatches">${PALETTE.map((c) => `<button type="button" aria-label="顏色 ${c}" class="${c === v ? 'on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>
+    <div class="row hex-row">
+      <input type="color" value="${v}" aria-label="自訂顏色" class="${custom ? 'on' : ''}">
+      <label class="sr" for="hex-${name}">色碼</label><input id="hex-${name}" type="text" class="hex-in" value="${v}" maxlength="7" placeholder="#1F5C45" spellcheck="false" autocapitalize="characters">
+      <span class="hex-err" hidden>請輸入 # 加 6 碼，例如 #1F5C45</span>
+    </div>
+    <input type="hidden" name="${name}" value="${v}"></div>`;
 }
 export function daysPicker(name, days) {
   const order = [1, 2, 3, 4, 5, 6, 0], lbl = ['日', '一', '二', '三', '四', '五', '六'];
   return `<div class="days" data-days="${name}">${order.map((d) => `<button type="button" data-d="${d}" class="${days.includes(d) ? 'on' : ''}" aria-pressed="${days.includes(d)}">${lbl[d]}</button>`).join('')}<input type="hidden" name="${name}" value="${days.join(',')}"></div>`;
 }
 export function wireForm(box) {
-  box.querySelectorAll('[data-swatch]').forEach((w) => w.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-c]'); if (!b) return;
-    w.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-    w.querySelector('input').value = b.dataset.c;
-  }));
+  box.querySelectorAll('[data-swatch]').forEach((w) => {
+    const hidden = w.querySelector('input[type=hidden]'), picker = w.querySelector('input[type=color]'), txt = w.querySelector('.hex-in'), err = w.querySelector('.hex-err');
+    const setColor = (c, from) => {
+      hidden.value = c;
+      w.querySelectorAll('button[data-c]').forEach((x) => x.classList.toggle('on', x.dataset.c === c));
+      picker.classList.toggle('on', !PALETTE.includes(c));
+      if (from !== 'picker') picker.value = c;
+      if (from !== 'text') txt.value = c;
+      err.hidden = true; txt.classList.remove('bad');
+    };
+    w.addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (b) setColor(b.dataset.c); });
+    picker.addEventListener('input', () => setColor(picker.value.toUpperCase(), 'picker'));
+    txt.addEventListener('input', () => {
+      let s = txt.value.trim();
+      if (s && s[0] !== '#') s = '#' + s;
+      const c = normColor(s);
+      if (c) setColor(c, 'text'); else { err.hidden = s.length < 7; txt.classList.toggle('bad', s.length >= 7); }
+    });
+    txt.addEventListener('blur', () => { if (!normColor(txt.value.startsWith('#') ? txt.value : '#' + txt.value)) { txt.value = hidden.value; err.hidden = true; txt.classList.remove('bad'); } });
+  });
   box.querySelectorAll('[data-days]').forEach((w) => w.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-d]'); if (!b) return;
     b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on'));

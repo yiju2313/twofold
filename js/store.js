@@ -14,7 +14,27 @@ const TONES = {
   '#A0662A': ['#F3E6D6', '#6A3F12'], '#C2410C': ['#FCE6D8', '#8A2E06'], '#B8941F': ['#F6EED2', '#6B5410'],
   '#1B2420': ['#E2E4E3', '#1B2420']
 };
-export function tone(color) { const t = TONES[color] || ['#ECEBE6', '#3C413E']; return { bd: color, bg: t[0], fg: t[1] }; }
+// Any #RRGGBB works: known palette colours use hand-tuned tints, others get a computed pale
+// background and a dark enough text colour (≥ 4.5:1 on that background).
+const hexRe = /^#?([0-9a-f]{6})$/i;
+function rgb(h) { const n = parseInt(h.replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function hex(c) { return '#' + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase(); }
+export function mix(a, b, t) { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * t)); }
+function lum(h) { return rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0); }
+export function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+export function normColor(c) { const m = hexRe.exec((c || '').trim()); return m ? '#' + m[1].toUpperCase() : null; }
+const toneCache = {};
+export function tone(color) {
+  const c = normColor(color) || '#8C918E';
+  if (TONES[c]) return { bd: c, bg: TONES[c][0], fg: TONES[c][1] };
+  if (!toneCache[c]) {
+    const bg = mix(c, '#FFFFFF', 0.84);
+    let fg = c, t = 0;
+    while (contrast(fg, bg) < 4.8 && t < 1) { t += 0.08; fg = mix(c, '#000000', t); }
+    toneCache[c] = { bd: c, bg, fg };
+  }
+  return toneCache[c];
+}
 
 let state = load();
 const listeners = new Set();

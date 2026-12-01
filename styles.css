@@ -320,3 +320,7 @@ body.widget-mode main { padding: 10px; padding-top: calc(10px + env(safe-area-in
 .field .hex-row input.hex-in { width: 130px; flex: none; min-height: 40px; padding: 0 10px; font-size: 15px; }
 .hex-row { flex-wrap: nowrap; }
 .hex-row .hex-err { flex: 1; min-width: 0; }
+
+/* carry-over */
+.carry-modal { max-width: 560px; }
+.carry-seg button { min-height: 34px; padding: 0 10px; font-size: 13px; }

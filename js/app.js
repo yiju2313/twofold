@@ -7,6 +7,7 @@ import { quickStart } from './quick.js';
 import { installDrag } from './drag.js';
 import * as P from './photos.js';
 import * as K from './calsync.js';
+import * as CO from './carry.js';
 import { ymd, clock, esc } from './util.js';
 import * as today from './views/today.js';
 import * as goals from './views/goals.js';
@@ -170,7 +171,7 @@ function init() {
   window.addEventListener('hashchange', () => { closeAll(); deepLink(); render(); document.getElementById('main').scrollTop = 0; window.scrollTo(0, 0); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { const a = document.activeElement; if (a && a.blur) a.blur(); }
-    else render();
+    else { render(); setTimeout(CO.check, 1500); }
   });
   installDrag();
   S.subscribe(render);
@@ -181,13 +182,15 @@ function init() {
   setInterval(() => {
     // New day while the app stays open: follow it if the user was on "today".
     const t = ymd();
-    if (t !== lastToday) { if (ctx.date === lastToday) ctx.date = t; lastToday = t; }
+    if (t !== lastToday) { if (ctx.date === lastToday) ctx.date = t; lastToday = t; setTimeout(CO.check, 1000); }
     if (!isOpen()) render();
   }, 60000);
   deepLink();
   render();
   Y.init();
   K.start();
+  // Ask about yesterday's unfinished plans once synced data has had a moment to arrive.
+  if (route() !== 'widget') setTimeout(CO.check, 2500);
 }
 
 init();

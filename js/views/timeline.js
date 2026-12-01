@@ -23,12 +23,27 @@ export function timelineHTML(date, pxh) {
   html += `</div><div class="tl-track" data-act="tl-empty" style="margin-top:6px;height:${H}px">`;
   for (let h = h0; h <= h1; h++) html += `<div class="tl-hour" style="top:${y(h * 60)}px"></div>`;
 
+  // Overlapping plans sit side by side in lanes.
+  const lanes = [], laneOf = new Map(), cluster = new Map();
+  let group = [], groupEnd = -1;
+  const closeGroup = () => { const n = Math.max(1, ...group.map((g) => laneOf.get(g) + 1)); group.forEach((g) => cluster.set(g, n)); group = []; };
+  st.occInfo.forEach((oi) => {
+    const o = oi.occ;
+    if (o.s >= groupEnd) { closeGroup(); lanes.length = 0; groupEnd = -1; }
+    let l = lanes.findIndex((end) => end <= o.s);
+    if (l < 0) { l = lanes.length; lanes.push(o.e); } else lanes[l] = o.e;
+    laneOf.set(oi, l); group.push(oi); groupEnd = Math.max(groupEnd, o.e);
+  });
+  closeGroup();
+
   st.occInfo.forEach((oi) => {
     const o = oi.occ, t = tone(C.cat(o.plan.catId).color);
     const top = y(o.s), hgt = Math.max((o.e - o.s) * PX - 3, 14);
     const canGo = !oi.live;
-    html += `<div class="blk-plan ${canGo ? 'has-go' : ''}" data-act="occ" data-key="${o.key}" role="button" tabindex="0" aria-label="計畫 ${esc(o.plan.title)} ${o.plan.start} 到 ${o.plan.end}"
-      style="top:${top}px;height:${hgt}px;border-color:${t.bd};color:${t.fg}">
+    const n = cluster.get(oi) || 1, l = laneOf.get(oi) || 0;
+    const pos = n > 1 ? `left:calc(4px + (100% - 8px) * ${l / n});right:auto;width:calc((100% - 8px) / ${n} - 3px);padding-right:${canGo ? 40 : 8}px;` : '';
+    html += `<div class="blk-plan ${canGo ? 'has-go' : ''} ${n > 1 ? 'lane' : ''}" data-act="occ" data-key="${o.key}" role="button" tabindex="0" aria-label="計畫 ${esc(o.plan.title)} ${o.plan.start} 到 ${o.plan.end}"
+      style="top:${top}px;height:${hgt}px;border-color:${t.bd};color:${t.fg};${pos}">
       <span class="t">${esc(o.plan.title)}</span>${hgt > 30 ? `<span class="s">計畫 ${o.plan.start}–${o.plan.end}</span>` : ''}
       ${canGo ? `<button type="button" class="go" data-act="go-occ" data-key="${o.key}" aria-label="依計畫開始計時 ${esc(o.plan.title)}" title="依計畫開始計時" style="background:${t.bd};top:${Math.max((hgt - 30) / 2 - 1.5, 0)}px">${I.play}</button>` : ''}
     </div>`;

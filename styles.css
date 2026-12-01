@@ -243,3 +243,4 @@ main { flex: 1; min-width: 0; padding: 28px 32px 120px; display: flex; flex-dire
   .show-phone { display: none !important; }
 }
 .legend i { display: inline-block; }
+.blk-plan.lane .go { left: auto; right: 4px; }

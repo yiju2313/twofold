@@ -2,6 +2,7 @@
 // Each item is its own document: users/{uid}/items/{collection}__{id} = { col, u, data }.
 // Merge rule: the copy with the newer `u` wins, item by item, so phone and computer can both edit offline.
 import * as S from './store.js';
+import * as P from './photos.js';
 
 const CFG_KEY = 'twofold:firebase';
 const V = '10.12.2';
@@ -55,12 +56,14 @@ export async function init() {
       user = u;
       if (u) startSync(); else { stopSync(); setStatus('out', '尚未登入'); }
     });
-    S.onLocalChange((col, item) => {
+    const queue = (col, item) => {
       if (!user) return;
       pending.set(col + '__' + item.id, { col, item });
       clearTimeout(flushTimer);
       flushTimer = setTimeout(flush, 700);
-    });
+    };
+    S.onLocalChange(queue);
+    P.onLocalChange((rec) => queue('photos', rec));
     window.addEventListener('online', () => user && flush());
   } catch (e) {
     console.error(e);
@@ -89,7 +92,8 @@ function startSync() {
       const d = ch.doc.data();
       if (!d || !d.col || !d.data) return;
       remoteU.set(ch.doc.id, d.u || 0);
-      S.mergeRemote(d.col, d.data);
+      if (d.col === 'photos') P.mergeRemote(d.data);
+      else S.mergeRemote(d.col, d.data);
     });
     if (first) {
       first = false;
@@ -98,7 +102,10 @@ function startSync() {
         const k = col + '__' + item.id;
         if ((remoteU.get(k) || 0) < (item.u || 0)) pending.set(k, { col, item });
       });
-      flush();
+      P.all().then((recs) => {
+        recs.forEach((rec) => { const k = 'photos__' + rec.id; if ((remoteU.get(k) || 0) < (rec.u || 0)) pending.set(k, { col: 'photos', item: rec }); });
+        flush();
+      }).catch(() => flush());
     }
     if (!pending.size) setStatus('on', '已同步 ' + new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }));
   }, (err) => { console.error(err); setStatus('error', '同步錯誤：' + err.message); });
@@ -112,9 +119,18 @@ async function flush() {
   const items = [...pending.entries()];
   pending.clear();
   try {
-    for (let i = 0; i < items.length; i += 400) {
+    // Firestore caps a batch at 10MB; photos are up to ~0.7MB each.
+    const chunks = [];
+    let cur = [], size = 0;
+    items.forEach((it) => {
+      const n = it[1].item.dataUrl ? it[1].item.dataUrl.length : 2000;
+      if (cur.length >= 400 || size + n > 7000000) { chunks.push(cur); cur = []; size = 0; }
+      cur.push(it); size += n;
+    });
+    if (cur.length) chunks.push(cur);
+    for (const chunk of chunks) {
       const batch = fb.fs.writeBatch(fb.db);
-      items.slice(i, i + 400).forEach(([k, { col, item }]) => {
+      chunk.forEach(([k, { col, item }]) => {
         batch.set(fb.fs.doc(fb.db, 'users', user.uid, 'items', k.replace(/\//g, '_')), { col, u: item.u || 0, data: clean(item) });
         remoteU.set(k, item.u || 0);
       });

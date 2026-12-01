@@ -1,8 +1,24 @@
 // 五年日記: the same date across a five-year cycle, with that day's time summary.
 import * as S from '../store.js';
 import * as C from '../calc.js';
-import { I } from '../ui.js';
+import * as P from '../photos.js';
+import { I, modal, closeAll, toast, confirmBox } from '../ui.js';
 import { esc, ymd, addDays, parseYmd, pad, WD, dur } from '../util.js';
+
+function photosHTML(ds, e, y) {
+  const ids = (e.photos || []);
+  const thumbs = ids.map((id) => {
+    const rec = P.peek(id);
+    if (rec === null) return ''; // deleted, or not synced to this device yet
+    return rec !== P.LOADING
+      ? `<button type="button" class="photo-thumb" data-act="photo-open" data-id="${id}" data-date="${ds}" aria-label="看照片"><img src="${rec.dataUrl}" alt="${y} 年 ${ds.slice(5).replace('-', '/')} 的照片" loading="lazy"></button>`
+      : `<span class="photo-thumb loading" aria-hidden="true"></span>`;
+  }).join('');
+  return `<div class="photo-row">${thumbs}
+    <label class="photo-add" for="ph-${y}" title="新增照片">${I.plus}<span>照片</span></label>
+    <input id="ph-${y}" class="sr" type="file" accept="image/*" multiple data-change="diary-photo" data-date="${ds}">
+  </div>`;
+}
 
 function summary(ds) {
   const st = C.dayStats(ds);
@@ -43,6 +59,7 @@ export function render(ctx) {
       ${summary(ds)}
       <label class="sr" for="dy-${y}">${y} 年的日記</label>
       <textarea id="dy-${y}" class="diary-text" data-change="diary-text" data-date="${ds}" rows="${isT ? 4 : 3}" placeholder="${isT ? '寫下今天發生的事…' : '補寫這一天…'}" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.6;background:#fff;resize:vertical">${esc(e.text || '')}</textarea>
+      ${photosHTML(ds, e, y)}
     </section>`;
   }
   return `<div class="page-head">
@@ -55,6 +72,22 @@ export function render(ctx) {
 }
 
 export const acts = {
+  'photo-open'(el) {
+    const rec = P.peek(el.dataset.id); if (!rec || rec === P.LOADING) return 'keep';
+    const ds = el.dataset.date;
+    const box = modal(`<div class="photo-view"><img src="${rec.dataUrl}" alt="照片"></div>
+      <div class="modal-actions"><button type="button" class="btn danger left" data-del>刪除這張</button><button type="button" class="btn primary" data-close>關閉</button></div>`);
+    box.classList.add('photo-modal');
+    box.querySelector('[data-close]').onclick = closeAll;
+    box.querySelector('[data-del]').onclick = async () => {
+      if (!(await confirmBox('刪除這張照片？', '刪除'))) return;
+      const e = S.get('diary', ds) || { id: ds };
+      S.put('diary', { ...e, id: ds, photos: (e.photos || []).filter((x) => x !== rec.id) });
+      await P.remove(rec.id);
+      toast('已刪除照片');
+    };
+    return 'keep';
+  },
   'diary-rate'(el) {
     const ds = el.dataset.date, n = Number(el.dataset.n);
     const e = S.get('diary', ds) || { id: ds };
@@ -62,6 +95,21 @@ export const acts = {
   }
 };
 export const change = {
+  async 'diary-photo'(el) {
+    const files = [...(el.files || [])].filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+    const ds = el.dataset.date;
+    el.value = '';
+    if (!files.length) return;
+    toast(files.length > 1 ? '處理 ' + files.length + ' 張照片中…' : '處理照片中…');
+    const ids = [];
+    for (const f of files) {
+      try { ids.push((await P.add(f, ds)).id); } catch (err) { console.error(err); toast('有一張照片讀不了（' + f.name + '）'); }
+    }
+    if (!ids.length) return;
+    const e = S.get('diary', ds) || { id: ds };
+    S.put('diary', { ...e, id: ds, photos: [...(e.photos || []), ...ids] });
+    toast('已加入 ' + ids.length + ' 張照片');
+  },
   'diary-text'(el) {
     const ds = el.dataset.date;
     const e = S.get('diary', ds) || { id: ds };
